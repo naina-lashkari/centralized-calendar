@@ -1,26 +1,19 @@
-import os
-from datetime import timedelta
+# app/config.py
 
-# =======================
-# JWT CONFIGURATION
-# =======================
-SECRET_KEY = os.getenv("SECRET_KEY", "MY_SECRET_KEY_123")
+SECRET_KEY = "super-secret-key-change-this"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
+EVENT_DURATION_HOURS = 1
 
-# =======================
-# DATABASE CONFIGURATION
-# =======================
-DB_DRIVER = "ODBC Driver 17 for SQL Server"
+# SQL SERVER CONNECTION
 DB_SERVER = "LAPTOP-444"
 DB_NAME = "CentralCalendarDB"
-DB_TRUSTED = "yes"
+DB_DRIVER = "ODBC Driver 17 for SQL Server"
 
-# SQLALCHEMY URI (optional future use)
-DATABASE_URL = f"mssql+pyodbc://@{DB_SERVER}/{DB_NAME}?trusted_connection={DB_TRUSTED}&driver={DB_DRIVER}"
-
-# =======================
-# EVENT DEFAULT TIME
-# =======================
-EVENT_DURATION_HOURS = 1
+DATABASE_URL = (
+    f"DRIVER={{{DB_DRIVER}}};"
+    f"SERVER={DB_SERVER};"
+    f"DATABASE={DB_NAME};"
+    f"Trusted_Connection=yes;"
+)

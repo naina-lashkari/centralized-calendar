@@ -1,13 +1,14 @@
+# app/auth.py
+
 from datetime import datetime, timedelta
 from fastapi import HTTPException, Depends
 from fastapi.security import HTTPBearer
 from jose import jwt, JWTError
 from app.config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
 
-security = HTTPBearer()  # enables Authorize button
+security = HTTPBearer()
 
-
-def create_token(user):
+def create_token(user: dict):
     payload = {
         "userId": user["userId"],
         "username": user["username"],
@@ -17,7 +18,6 @@ def create_token(user):
 
     token = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
     return token
-
 
 def verify_token(credentials=Depends(security)):
     token = credentials.credentials
