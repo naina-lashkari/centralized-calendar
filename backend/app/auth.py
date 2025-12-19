@@ -1,28 +1,36 @@
-# app/auth.py
+from fastapi import APIRouter, HTTPException
+from app.models import LoginRequest, RegisterRequest
+from app.crud import get_user, create_user
+from app.auth_utils import create_token
 
-from datetime import datetime, timedelta
-from fastapi import HTTPException, Depends
-from fastapi.security import HTTPBearer
-from jose import jwt, JWTError
-from app.config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
+router = APIRouter(prefix="/auth", tags=["Auth"])
 
-security = HTTPBearer()
+@router.post("/register")
+def register(data: RegisterRequest):
+    if get_user(data.username):
+        raise HTTPException(status_code=400, detail="User already exists")
 
-def create_token(user: dict):
-    payload = {
-        "userId": user["userId"],
-        "username": user["username"],
-        "role": user["role"],
-        "exp": datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    user = {
+        "username": data.username,
+        "password": data.password,
+        "role": data.role
     }
+    create_user(user)
+    return {"msg": "User registered successfully"}
 
-    token = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
-    return token
+@router.post("/login")
+def login(data: LoginRequest):
+    user = get_user(data.username)
 
-def verify_token(credentials=Depends(security)):
-    token = credentials.credentials
-    try:
-        decoded = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        return decoded
-    except JWTError:
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    if not user or user["password"] != data.password:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+
+    token = create_token({
+        "username": user["username"],
+        "role": user["role"]
+    })
+
+    return {
+        "access_token": token,
+        "token_type": "bearer"
+    }

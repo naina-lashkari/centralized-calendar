@@ -1,13 +1,11 @@
-class WebSocketManager:
-    def __init__(self):
-        self.active_connections = []
+from fastapi import WebSocket
 
-    async def connect(self, websocket):
-        await websocket.accept()
-        self.active_connections.append(websocket)
+connections = []
 
-    async def broadcast(self, message: str):
-        for ws in self.active_connections:
-            await ws.send_text(message)
+async def connect(ws: WebSocket):
+    await ws.accept()
+    connections.append(ws)
 
-manager = WebSocketManager()
+async def broadcast(message: dict):
+    for ws in connections:
+        await ws.send_json(message)
