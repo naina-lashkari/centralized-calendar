@@ -1,54 +1,45 @@
 from fastapi import APIRouter, Depends, HTTPException
-from app.models import EventCreate
 from app.auth_utils import verify_token
+from app.db import get_connection
+from app.models import EventCreate
 from datetime import datetime
 
 router = APIRouter(prefix="/events", tags=["Events"])
 
-EVENTS = []
-EVENT_ID_COUNTER = 1
-
-
-@router.get("/")
-def get_events(user=Depends(verify_token)):
-    return EVENTS
-
 
 @router.post("/")
 def create_event(event: EventCreate, user=Depends(verify_token)):
-    global EVENT_ID_COUNTER
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
 
-    event_data = {
-        "eventId": EVENT_ID_COUNTER,
-        "title": event.title,
-        "description": event.description,
-        "start_time": event.start_time,
-        "end_time": event.end_time,
-        "created_by": user["username"],
-        "created_at": datetime.utcnow()
-    }
+        cursor.execute("""
+            INSERT INTO CalendarEvents
+            (title, description, eventDate, startTime, endTime, createdBy)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        event.title,
+        event.description,
+        datetime.utcnow().date(),   # 👈 IMPORTANT FIX
+        event.start_time,
+        event.end_time,
+        user["username"]
+        )
 
-    EVENTS.append(event_data)
-    EVENT_ID_COUNTER += 1
+        conn.commit()
 
-    return event_data
+        cursor.execute("SELECT TOP 1 * FROM CalendarEvents ORDER BY eventId DESC")
+        row = cursor.fetchone()
 
+        return {
+            "eventId": row.eventId,
+            "title": row.title,
+            "description": row.description,
+            "eventDate": row.eventDate,
+            "start_time": row.startTime,
+            "end_time": row.endTime,
+            "created_by": row.createdBy
+        }
 
-@router.put("/{event_id}")
-def update_event(event_id: int, event: EventCreate, user=Depends(verify_token)):
-    for e in EVENTS:
-        if e["eventId"] == event_id:
-            e["title"] = event.title
-            e["description"] = event.description
-            e["start_time"] = event.start_time
-            e["end_time"] = event.end_time
-            return e
-
-    raise HTTPException(status_code=404, detail="Event not found")
-
-
-@router.delete("/{event_id}")
-def delete_event(event_id: int, user=Depends(verify_token)):
-    global EVENTS
-    EVENTS = [e for e in EVENTS if e["eventId"] != event_id]
-    return {"message": "Event deleted"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
